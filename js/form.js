@@ -1241,7 +1241,8 @@
     const accountName = (account && (account.name || account.accountName || store.accountLabel(account)))
       || (session && session.role !== "superadmin" && session.account)
       || "";
-    const existing = existingId && store.getOrder(existingId, { accountName: accountName, tabName: accountName });
+    const editTab = isAdmin() && new URLSearchParams(window.location.search).get("tab");
+    const existing = existingId && store.getOrder(existingId, editTab || accountName);
     return {
       id: existingId || undefined,
       accountId: account && account.id ? account.id : "",
@@ -1766,10 +1767,12 @@
       if (accountHint.accountName && store.sameOrderIdentity &&
           !store.sameOrderIdentity(raw, { id: orderId, accountName: accountHint.accountName, tabName: accountHint.tabName }) &&
           store.accountKeyOf && store.accountKeyOf(raw) && store.accountKeyOf(accountHint)) {
-        if (local && auth.canSeeOrder(local)) {
-          loadOrder(local);
-          return;
+        if (local && auth.canSeeOrder(local)) loadOrder(local);
+        else {
+          showToast("This order belongs to a different account.");
+          goToDefaultPage();
         }
+        return;
       }
       const order = formOrderFromSheet(raw);
       if (!auth.canSeeOrder(order)) {

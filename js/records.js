@@ -30,7 +30,7 @@
   const scheduleModalTitle = document.getElementById("schedule-modal-title");
 
   const ACCOUNT_FILTER_KEY = "owlistic.recordsAccountFilter";
-  let liveOrderIds = null;
+  let liveOrdersById = null;
 
   function accountNamesMatch(left, right) {
     if (auth.sameAccount) return auth.sameAccount(left, right);
@@ -1199,7 +1199,9 @@
 
   function render() {
     const all = auth.visibleOrders().filter(function (order) {
-      return !liveOrderIds || liveOrderIds.has(order.id);
+      if (!liveOrdersById) return !order.pendingCreation;
+      const published = liveOrdersById.get(order.id);
+      return published && store.sameOrderIdentity(order, published);
     });
     updateTabCounts(all);
     if (activeTab === "hanif-costing") return;
@@ -1698,14 +1700,15 @@
   function applySheetOrders(result) {
     if (!result || !result.ok) return;
     const orders = result.orders || [];
-    liveOrderIds = new Map(orders.map(function (order) { return [order.id, Date.parse(order.updatedAt) || 0]; }));
+    liveOrdersById = new Map(orders.map(function (order) { return [order.id, order]; }));
     store.replaceOrders(orders, { useServerSchedule: true });
   }
 
   function digestNeedsFullRefresh(orders) {
-    if (!liveOrderIds || orders.length !== liveOrderIds.size) return true;
+    if (!liveOrdersById || orders.length !== liveOrdersById.size) return true;
     return orders.some(function (row) {
-      return !liveOrderIds.has(row.id) || (Date.parse(row.updatedAt) || 0) !== liveOrderIds.get(row.id);
+      const published = liveOrdersById.get(row.id);
+      return !published || (Date.parse(row.updatedAt) || 0) !== (Date.parse(published.updatedAt) || 0);
     });
   }
 

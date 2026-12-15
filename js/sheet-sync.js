@@ -1498,7 +1498,7 @@
     const url = getWebAppUrl() + join +
       "action=getOrder" +
       "&orderId=" + encodeURIComponent(order.id) +
-      "&tab=" + encodeURIComponent(tabNameOf(accountNameOf(order))) +
+      "&tab=" + encodeURIComponent(tabNameOf(order.tabName || accountNameOf(order))) +
       "&role=" + encodeURIComponent((session && session.role) || "") +
       "&userAccount=" + encodeURIComponent((session && session.account) || "") +
       "&_=" + Date.now();

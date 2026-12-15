@@ -183,10 +183,11 @@
     const list = orders || [];
     const hintKey = accountKeyOf(accountHint);
     if (hintKey) {
-      const exact = list.find(function (item) {
-        return item && item.id === wanted && accountsMatch(item, accountHint);
-      });
-      if (exact) return exact;
+      return list.find(function (item) {
+        return item && item.id === wanted && (
+          accountsMatch(item.tabName, hintKey) || accountsMatch(item.accountName, hintKey)
+        );
+      }) || null;
     }
     return list.find(function (item) { return item && item.id === wanted; }) || null;
   }
@@ -2353,22 +2354,21 @@
     const previousAll = getOrders();
     const rows = incoming || [];
     const next = [];
-    const seen = {};
+    const byId = new Map();
     rows.forEach(function (order) {
       if (!order || !order.id) return;
       if (isDeletedOrder(order.id)) forgetDeletedOrder(order.id);
       const previous = previousAll.find(function (item) { return sameOrderIdentity(item, order); }) || null;
       const hydrated = keepPendingSave(previous, order, hydrateImportedOrder(order, previous, options && options.useServerSchedule));
       rememberOrderNumber(hydrated.id);
-      seen[hydrated.id] = true;
+      byId.set(hydrated.id, hydrated);
       next.push(hydrated);
     });
     previousAll.forEach(function (item) {
-      if (!item || !item.id || seen[item.id]) return;
-      if (isDeletedOrder(item.id)) return;
-      if (!(item.pendingSave || isFreshUnsyncedOrder(item))) return;
-      seen[item.id] = true;
-      next.push(item);
+      if (!item || !item.id || isDeletedOrder(item.id)) return;
+      const published = byId.get(item.id);
+      if (published && (sameOrderIdentity(item, published) || !item.pendingSave)) return;
+      if (isFreshUnsyncedOrder(item)) next.push(item);
     });
     saveOrders(next);
     return getOrders();

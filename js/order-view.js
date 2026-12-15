@@ -507,7 +507,9 @@
     if (order.updatedAt && store.formatDateTime) metaParts.push("Updated: " + store.formatDateTime(order.updatedAt));
     metaEl.textContent = metaParts.join(" · ");
     if (editLink) {
-      editLink.href = "index.html?order=" + encodeURIComponent(order.id || "");
+      const tab = order.tabName || order.accountName || "";
+      editLink.href = "index.html?order=" + encodeURIComponent(order.id || "") +
+        (tab ? "&tab=" + encodeURIComponent(tab) : "");
     }
 
     bodyEl.innerHTML =
@@ -615,37 +617,34 @@
     const params = new URLSearchParams(window.location.search);
     const tabHint = params.get("tab") || "";
     const accountHint = tabHint ? { accountName: tabHint, tabName: tabHint } : null;
-    let order = store.getOrder(orderId, accountHint);
-    if (!order) {
-      showMissing("This order was not found in your saved records.");
-      return;
-    }
-    if (!auth.canSeeOrder(order)) {
+    const local = store.getOrder(orderId, accountHint);
+    if (local && !auth.canSeeOrder(local)) {
       showMissing("You do not have access to this order.");
       return;
     }
-    renderOrder(order);
-    const localSnapshot = order;
+    if (local) renderOrder(local);
 
     const sheet = window.OwlisticSheet;
-    if (!sheet || typeof sheet.fetchOrder !== "function") return;
-    sheet.fetchOrder(order).then(function (result) {
-      if (!result || !result.found || !result.order) return;
-      const remote = result.order;
-      if (!auth.canSeeOrder(remote)) return;
-      if (store.sameOrderIdentity && !store.sameOrderIdentity(localSnapshot, remote) &&
-          store.accountKeyOf && store.accountKeyOf(localSnapshot) && store.accountKeyOf(remote)) {
+    if (!sheet || typeof sheet.fetchOrder !== "function") {
+      if (!local) showMissing("This order was not found in your saved records.");
+      return;
+    }
+    const hint = { id: orderId, tabName: tabHint || (local && local.tabName) || "",
+      accountName: tabHint || (local && local.accountName) || "" };
+    sheet.fetchOrder(hint).then(function (result) {
+      const remote = result && result.order;
+      if (!remote || !auth.canSeeOrder(remote)) {
+        if (!local) showMissing("This order was not found for this account.");
         return;
       }
-      const localUpdated = Date.parse((localSnapshot && localSnapshot.updatedAt) || "") || 0;
-      const remoteUpdated = Date.parse(remote.updatedAt || "") || 0;
-      if (localUpdated > remoteUpdated) return;
-      if (typeof store.importOrders === "function") {
-        store.importOrders([remote]);
-      }
+      if (local && !store.sameOrderIdentity(local, remote)) return;
+      if (local && (Date.parse(local.updatedAt) || 0) > (Date.parse(remote.updatedAt) || 0)) return;
+      store.importOrders([remote]);
       const fresh = store.getOrder(orderId, remote);
       if (fresh) renderOrder(fresh);
-    }).catch(function () {});
+    }).catch(function () {
+      if (!local) showMissing("Could not load this order.");
+    });
   }
 
   function bindAttachmentActions() {

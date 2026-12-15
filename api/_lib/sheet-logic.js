@@ -699,7 +699,12 @@ async function getOrder(data) {
       "select * from public.sheet_orders where order_id = $1 limit 1",
       [orderId]
     )).rows[0];
-    if (!row || !canAccessOrder(data, row)) return { ok: true, action: "getOrder", found: false, orderId: orderId, order: null };
+    const expectedTab = tabName(data.tab);
+    const matchesTab = row && (!expectedTab || tabMatches(row.tab_name, expectedTab) ||
+      tabMatches(row.account_name, expectedTab));
+    if (!matchesTab || !canAccessOrder(data, row)) {
+      return { ok: true, action: "getOrder", found: false, orderId: orderId, order: null };
+    }
     return {
       ok: true,
       action: "getOrder",
